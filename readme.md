@@ -73,6 +73,15 @@ folder instead. The build uses relative asset paths, so it can also work when
 the app is served from a subfolder. Re-run `npm run build` after making
 changes, then upload the refreshed `dist/` contents.
 
+The page-view counter uses `counter.php`, which increments
+`counter-data/page-views.txt` on each page load. Upload both from `dist/` along
+with the rest of the site. The counter data folder includes an `.htaccess` rule
+to prevent visitors from reading the number file directly; make sure your FTP
+client shows and uploads hidden files. If your host does not honor `.htaccess`,
+move the data file outside the public website folder and update the path in
+`counter.php`. This counts page loads (including refreshes and bots), not unique
+people, and it can be inflated by automated requests.
+
 ## Project files
 
 - `src/index.html` — page structure and app title

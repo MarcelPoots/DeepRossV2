@@ -50,6 +50,12 @@ h1 {
     color: #c1c9c1;
 }
 
+.page-view-count {
+    margin: 0.4rem 0 0;
+    color: #c1c9c1;
+    font-size: 0.85rem;
+}
+
 .fen-display {
     max-width: min(94vw, 39rem);
     margin: 0.75rem auto 0;
@@ -507,11 +513,6 @@ h1 {
 .square-coordinate--rank {
     top: 0.2rem;
     left: 0.25rem;
-}
-
-.square-coordinate--rank-bottom {
-    top: auto;
-    bottom: 0.2rem;
 }
 
 .square-coordinate--file {

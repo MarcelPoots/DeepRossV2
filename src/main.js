@@ -72,6 +72,28 @@ function createTimelineEntry(position, move) {
     };
 }
 
+async function incrementPageViewCount() {
+    const countDisplay = document.querySelector("#page-view-count");
+    try {
+        const response = await fetch("./counter.php", {
+            method: "POST",
+            headers: { Accept: "application/json" },
+        });
+        if (!response.ok) {
+            throw new Error(`Counter request failed with status ${response.status}.`);
+        }
+
+        const result = await response.json();
+        if (!Number.isSafeInteger(result.count) || result.count < 1) {
+            throw new Error("Counter response did not contain a valid page-view count.");
+        }
+        countDisplay.textContent = result.count.toLocaleString();
+    } catch (error) {
+        countDisplay.textContent = "Unavailable";
+        console.error("Could not update the page-view counter.", error);
+    }
+}
+
 function toggleGamePanel() {
     const nextIsOpen = gamePanelToggle.getAttribute("aria-expanded") !== "true";
     gamePanelToggle.setAttribute("aria-expanded", String(nextIsOpen));
@@ -637,3 +659,4 @@ restoreAutosave();
 renderBoard();
 renderHistory();
 scheduleComputerMove();
+incrementPageViewCount();

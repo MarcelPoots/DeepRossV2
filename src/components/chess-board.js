@@ -123,9 +123,6 @@ class ChessBoard extends HTMLElement {
                 if (column === 0) {
                     const rankLabel = document.createElement("span");
                     rankLabel.className = "square-coordinate square-coordinate--rank";
-                    if (row === 7) {
-                        rankLabel.classList.add("square-coordinate--rank-bottom");
-                    }
                     rankLabel.textContent = String(8 - row);
                     rankLabel.setAttribute("aria-hidden", "true");
                     square.append(rankLabel);
