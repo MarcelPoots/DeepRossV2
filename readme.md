@@ -25,6 +25,10 @@ and load complete game saves, including move history and settings, with the
 saved-game controls. Autosave is enabled by default and stores the game and
 settings in this browser; turn it off to remove the locally stored game.
 Pieces move with a 1 second animation.
+Press Hint to search for a strong move; while it searches, a spinner overlay
+appears over the board, then the source and destination squares blink in turn.
+The same overlay shows when the computer searches for its move, including the
+current search depth.
 
 The game detects checkmate, stalemate, threefold repetition, the fifty-move
 rule, and common insufficient-material draws. A FEN-loaded game starts a fresh

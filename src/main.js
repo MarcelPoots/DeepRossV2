@@ -23,12 +23,15 @@ const SEARCH_LEVELS = {
     ultrastrong: { depth: 8, maxNodes: 1_000_000, timeLimitMs: 10_000 },
 };
 const board = document.querySelector("#chessboard");
+const boardThinking = document.querySelector("#board-thinking");
+const boardThinkingMessage = document.querySelector("#board-thinking-message");
 const boardNote = document.querySelector("#board-note");
 const gameLayout = document.querySelector(".game");
 const gamePanelToggle = document.querySelector("#toggle-game-panel");
 const gamePanelContent = document.querySelector("#game-panel-content");
 const gamePanelToggleArrow = document.querySelector(".game-panel-toggle-arrow");
 const resetButton = document.querySelector("#reset-game");
+const hintButton = document.querySelector("#hint-move");
 const openFenDialogButton = document.querySelector("#open-fen-dialog");
 const copyFenButton = document.querySelector("#copy-fen");
 const fenDisplay = document.querySelector("#current-fen");
@@ -62,6 +65,9 @@ let autosaveEnabled = true;
 let computerMoveTimeout = null;
 let computerWorker = null;
 let computerRequestId = 0;
+let hintWorker = null;
+let hintRequestId = 0;
+let hintAnimationTimeout = null;
 
 function createTimelineEntry(position, move) {
     return {
@@ -111,10 +117,13 @@ function getFen() {
 }
 
 function renderBoard(focusIndex = null) {
+    cancelHintSearch();
+    clearHintAnimation();
     const outcome = getGameOutcome(game);
     board.position = game.board;
     board.selectedSquare = selectedSquare;
     board.interactionEnabled = game.sideToMove === humanSide && !outcome;
+    setHintSearching(false, outcome);
     fenDisplay.textContent = getFen();
     if (focusIndex !== null) {
         board.render(focusIndex);
@@ -323,6 +332,144 @@ function cancelComputerSearch() {
     computerRequestId += 1;
     computerWorker?.terminate();
     computerWorker = null;
+    setBoardThinking(null);
+}
+
+function cancelHintSearch() {
+    hintRequestId += 1;
+    hintWorker?.terminate();
+    hintWorker = null;
+    setHintSearching(false);
+}
+
+// Keep the shared loading overlay and board accessibility state in sync.
+function setBoardThinking(message) {
+    const isThinking = Boolean(message);
+    boardThinking.hidden = !isThinking;
+    boardThinkingMessage.textContent = message ?? "";
+    board.setAttribute("aria-busy", String(isThinking));
+}
+
+function setHintSearching(isSearching, outcome = getGameOutcome(game)) {
+    setBoardThinking(isSearching ? "Finding the best move..." : null);
+    hintButton.textContent = isSearching ? "Thinking..." : "Hint";
+    hintButton.disabled = isSearching
+        || game.sideToMove !== humanSide
+        || Boolean(outcome)
+        || pendingPromotion !== null;
+}
+
+function clearHintAnimation() {
+    window.clearTimeout(hintAnimationTimeout);
+    hintAnimationTimeout = null;
+    board.querySelectorAll(".square--hint").forEach((square) => {
+        square.classList.remove("square--hint");
+    });
+}
+
+// Highlight the two endpoints in order so the player can follow the suggested move.
+function animateHintMove(from, to) {
+    clearHintAnimation();
+    const sourceSquare = board.querySelector(`[data-square="${from}"]`);
+    const destinationSquare = board.querySelector(`[data-square="${to}"]`);
+    if (!sourceSquare || !destinationSquare) {
+        return;
+    }
+
+    sourceSquare.classList.add("square--hint");
+    hintAnimationTimeout = window.setTimeout(() => {
+        sourceSquare.classList.remove("square--hint");
+        destinationSquare.classList.add("square--hint");
+        hintAnimationTimeout = window.setTimeout(() => {
+            destinationSquare.classList.remove("square--hint");
+            hintAnimationTimeout = null;
+        }, 900);
+    }, 900);
+}
+
+function requestHint() {
+    const outcome = getGameOutcome(game);
+    if (game.sideToMove !== humanSide || outcome || pendingPromotion !== null) {
+        return;
+    }
+    if (hintWorker) {
+        return;
+    }
+
+    cancelHintSearch();
+    clearHintAnimation();
+    const requestId = hintRequestId;
+    const positionFen = getFen();
+    let worker;
+    try {
+        worker = new Worker(new URL("./search-worker.js", import.meta.url), {
+            type: "module",
+        });
+    } catch (error) {
+        setStatus(`Could not start the hint search: ${error.message}`);
+        return;
+    }
+    hintWorker = worker;
+    setHintSearching(true, outcome);
+    setStatus("Finding the best move...");
+    worker.addEventListener("message", (event) => {
+        const message = event.data;
+        if (
+            message.requestId !== hintRequestId
+            || worker !== hintWorker
+        ) {
+            return;
+        }
+        if (positionFen !== getFen() || game.sideToMove !== humanSide) {
+            cancelHintSearch();
+            return;
+        }
+
+        if (message.type === "progress") {
+            const { completedDepth, nodes } = message.iteration;
+            setBoardThinking(`Finding the best move... Depth ${completedDepth}`);
+            setStatus(`Finding a hint: depth ${completedDepth}, ${nodes.toLocaleString()} positions...`);
+            return;
+        }
+
+        worker.terminate();
+        hintWorker = null;
+        setHintSearching(false);
+        if (message.type === "error") {
+            setStatus(`Hint search failed: ${message.message}`);
+            return;
+        }
+
+        const move = message.result.move;
+        if (!move) {
+            setStatus("No legal move is available to hint.");
+            return;
+        }
+
+        animateHintMove(move.from, move.to);
+        setStatus(`Hint: ${squareName(move.from)} to ${squareName(move.to)}.`);
+    });
+    worker.addEventListener("error", (event) => {
+        if (worker !== hintWorker || requestId !== hintRequestId) {
+            return;
+        }
+        worker.terminate();
+        hintWorker = null;
+        setHintSearching(false);
+        setStatus(`Hint worker failed: ${event.message}`);
+    });
+    try {
+        worker.postMessage({
+            type: "search",
+            requestId,
+            fen: positionFen,
+            positionHistory: game.positionHistory,
+            limits: SEARCH_LEVELS[difficulty.value],
+        });
+    } catch (error) {
+        cancelHintSearch();
+        setStatus(`Could not start the hint search: ${error.message}`);
+    }
 }
 
 function resetGame() {
@@ -460,10 +607,12 @@ function scheduleComputerMove() {
         return;
     }
 
+    setBoardThinking("Computer is thinking...");
     setStatus("Computer is choosing a move...");
     computerMoveTimeout = window.setTimeout(() => {
         // The game may have been reset or loaded while the computer was waiting.
-        if (game.sideToMove === humanSide) {
+        if (game.sideToMove === humanSide || timelineIndex !== timeline.length - 1) {
+            setBoardThinking(null);
             return;
         }
 
@@ -475,6 +624,7 @@ function scheduleComputerMove() {
                 type: "module",
             });
         } catch (error) {
+            setBoardThinking(null);
             setStatus(`Could not start the computer: ${error.message}`);
             return;
         }
@@ -492,6 +642,7 @@ function scheduleComputerMove() {
 
             if (message.type === "progress") {
                 const { completedDepth, nodes } = message.iteration;
+                setBoardThinking(`Computer is thinking... Depth ${completedDepth}`);
                 setStatus(`Computer thinking: depth ${completedDepth}, ${nodes.toLocaleString()} positions…`);
                 return;
             }
@@ -499,11 +650,13 @@ function scheduleComputerMove() {
             worker.terminate();
             computerWorker = null;
             if (message.type === "error") {
+                setBoardThinking(null);
                 setStatus(`Computer search failed: ${message.message}`);
                 return;
             }
 
             if (!message.result.move) {
+                setBoardThinking(null);
                 setStatus("The game is over; the computer has no legal moves.");
                 return;
             }
@@ -520,15 +673,23 @@ function scheduleComputerMove() {
             }
             worker.terminate();
             computerWorker = null;
+            setBoardThinking(null);
             setStatus(`Computer worker failed: ${event.message}`);
         });
-        worker.postMessage({
-            type: "search",
-            requestId,
-            fen: positionFen,
-            positionHistory: game.positionHistory,
-            limits: SEARCH_LEVELS[difficulty.value],
-        });
+        try {
+            worker.postMessage({
+                type: "search",
+                requestId,
+                fen: positionFen,
+                positionHistory: game.positionHistory,
+                limits: SEARCH_LEVELS[difficulty.value],
+            });
+        } catch (error) {
+            worker.terminate();
+            computerWorker = null;
+            setBoardThinking(null);
+            setStatus(`Could not start the computer search: ${error.message}`);
+        }
     }, 350);
 }
 
@@ -592,6 +753,7 @@ board.addEventListener("move-cancelled", () => {
 });
 
 resetButton.addEventListener("click", resetGame);
+hintButton.addEventListener("click", requestHint);
 gamePanelToggle.addEventListener("click", toggleGamePanel);
 downloadSaveButton.addEventListener("click", downloadSave);
 openSaveButton.addEventListener("click", () => saveFileInput.click());

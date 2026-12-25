@@ -36,8 +36,8 @@ repetition state. Unit tests cover the rules engine, FEN, search, and save-file
 validation. Manual browser checks cover move-history navigation, autosave
 restoration, and loading a JSON save. The current human-vs-computer scope is
 finished. Network play, other game modes, `.MPC` import, and the mask utility
-remain out of scope; board flipping and legal-move hints are optional future
-enhancements.
+remain out of scope. Board flipping remains an optional future enhancement;
+move hints are available through the Hint control.
 
 ## Alpha-beta search implementation
 

@@ -42,6 +42,7 @@
                 <div id="game-panel-content" class="game-controls">
                     <div class="game-actions">
                         <button id="reset-game" class="reset-button" type="button">Reset</button>
+                        <button id="hint-move" class="reset-button" type="button">Hint</button>
                         <button id="open-fen-dialog" class="reset-button load-fen-button" type="button">
                             Load from FEN
                         </button>
@@ -87,7 +88,13 @@
                 </div>
             </aside>
             <div class="board-area">
-                <chess-board id="chessboard"></chess-board>
+                <div class="board-container">
+                    <chess-board id="chessboard"></chess-board>
+                    <div id="board-thinking" class="board-thinking" hidden aria-hidden="true">
+                        <span class="board-spinner"></span>
+                        <span id="board-thinking-message"></span>
+                    </div>
+                </div>
                 <p id="board-note" class="board-note" role="status" aria-live="polite">
                     Drag a piece to move it, or select a piece and a legal destination.
                 </p>
