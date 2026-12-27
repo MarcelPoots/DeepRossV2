@@ -1,17 +1,31 @@
-function animateCapture(board, to) {
-    const destinationSquare = board.querySelector(`[data-square="${to}"]`);
-    if (!destinationSquare) {
+function animateCapture(destinationRect, capturedPieceElement) {
+    if (!destinationRect) {
         return;
+    }
+
+    const effect = document.createElement("span");
+    effect.className = "capture-effect";
+    effect.style.left = `${destinationRect.left}px`;
+    effect.style.top = `${destinationRect.top}px`;
+    effect.style.width = `${destinationRect.width}px`;
+    effect.style.height = `${destinationRect.height}px`;
+
+    if (capturedPieceElement) {
+        const capturedPiece = capturedPieceElement.cloneNode(true);
+        capturedPiece.className = "capture-piece";
+        capturedPiece.removeAttribute("style");
+        effect.append(capturedPiece);
     }
 
     const skull = document.createElement("span");
     skull.className = "capture-skull";
     skull.textContent = "☠";
     skull.setAttribute("aria-hidden", "true");
-    destinationSquare.append(skull);
+    effect.append(skull);
+    document.body.append(effect);
 
-    // Remove the overlay even if animation events are unavailable or suppressed.
-    window.setTimeout(() => skull.remove(), 800);
+    // Keep the effect independent of the board rerender so it stays visible.
+    window.setTimeout(() => effect.remove(), 1_400);
 }
 
 export function animateMove(
@@ -26,6 +40,7 @@ export function animateMove(
     const sourceSquare = board.querySelector(`[data-square="${from}"]`);
     const destinationSquare = board.querySelector(`[data-square="${to}"]`);
     const sourcePiece = sourceSquare?.querySelector(".piece");
+    const capturedPieceElement = destinationSquare?.querySelector(".piece");
     const sourceRect = sourcePiece?.getBoundingClientRect();
     const destinationRect = destinationSquare?.getBoundingClientRect();
 
@@ -33,17 +48,18 @@ export function animateMove(
     // destination piece can animate from the square it just left.
     updateBoard();
 
-    if (
-        !sourceRect
-        || !destinationRect
-        || (typeof window.matchMedia === "function"
-            && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-    ) {
+    if (!sourceRect || !destinationRect) {
         return;
     }
 
     if (capturedPiece && showCaptureEffect) {
-        animateCapture(board, to);
+        animateCapture(destinationRect, capturedPieceElement);
+    }
+    if (
+        typeof window.matchMedia === "function"
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+        return;
     }
 
     const destinationPiece = board
