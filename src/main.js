@@ -554,6 +554,7 @@ function finishMove(from, to, promotion = null) {
         return false;
     }
 
+    const computerMove = game.sideToMove !== humanSide;
     const result = applyMove(game, from, to, promotion);
     if (!result.moved) {
         setStatus(result.reason === "own-piece"
@@ -564,7 +565,15 @@ function finishMove(from, to, promotion = null) {
 
     recordMove(from, to, promotion);
     selectedSquare = null;
-    animateMove(board, from, to, () => renderBoard(to), result.piece);
+    animateMove(
+        board,
+        from,
+        to,
+        () => renderBoard(to),
+        result.piece,
+        result.capturedPiece,
+        computerMove,
+    );
     setStatus(result.promotion
         ? `Promoted pawn to ${pieceNames[result.promotion]}.`
         : `Moved ${describePiece(result.piece)} from ${squareName(from)} to ${squareName(to)}.`);

@@ -153,7 +153,12 @@ test("supports en passant and removes the captured pawn", () => {
     );
 
     assert.equal(move?.enPassant, true);
-    assert.equal(applyMove(game, 35, 44).moved, true);
+    assert.deepEqual(applyMove(game, 35, 44), {
+        moved: true,
+        piece: "p",
+        capturedPiece: "P",
+        promotion: null,
+    });
     assert.equal(getGameFen(game), "4k3/8/8/8/8/4p3/8/4K3 w - - 0 2");
 });
 

@@ -515,7 +515,9 @@ export function applyMove(game, from, to, promotion = null) {
         ?? candidateMoves.find((candidate) => candidate.promotion === (game.sideToMove === "w" ? "Q" : "q"))
         ?? candidateMoves[0];
     const previousCastlingRights = game.castlingRights;
-    const capturedPiece = getPieceAt(game, to);
+    const capturedPiece = move.enPassant
+        ? (piece === "P" ? "p" : "P")
+        : getPieceAt(game, to);
     applyUnchecked(game, move);
     const positionKey = getPositionKey(game);
     const irreversible = piece.toLowerCase() === "p"

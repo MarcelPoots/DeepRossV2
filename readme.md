@@ -29,6 +29,8 @@ Press Hint to search for a strong move; while it searches, a spinner overlay
 appears over the board, then the source and destination squares blink in turn.
 The same overlay shows when the computer searches for its move, including the
 current search depth.
+When the computer captures a piece, a blinking red skull appears briefly over
+the destination square.
 
 The game detects checkmate, stalemate, threefold repetition, the fifty-move
 rule, and common insufficient-material draws. A FEN-loaded game starts a fresh

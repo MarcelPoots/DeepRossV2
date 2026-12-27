@@ -1,4 +1,28 @@
-export function animateMove(board, from, to, updateBoard, piece) {
+function animateCapture(board, to) {
+    const destinationSquare = board.querySelector(`[data-square="${to}"]`);
+    if (!destinationSquare) {
+        return;
+    }
+
+    const skull = document.createElement("span");
+    skull.className = "capture-skull";
+    skull.textContent = "☠";
+    skull.setAttribute("aria-hidden", "true");
+    destinationSquare.append(skull);
+
+    // Remove the overlay even if animation events are unavailable or suppressed.
+    window.setTimeout(() => skull.remove(), 800);
+}
+
+export function animateMove(
+    board,
+    from,
+    to,
+    updateBoard,
+    piece,
+    capturedPiece = "",
+    showCaptureEffect = false,
+) {
     const sourceSquare = board.querySelector(`[data-square="${from}"]`);
     const destinationSquare = board.querySelector(`[data-square="${to}"]`);
     const sourcePiece = sourceSquare?.querySelector(".piece");
@@ -16,6 +40,10 @@ export function animateMove(board, from, to, updateBoard, piece) {
             && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
     ) {
         return;
+    }
+
+    if (capturedPiece && showCaptureEffect) {
+        animateCapture(board, to);
     }
 
     const destinationPiece = board
